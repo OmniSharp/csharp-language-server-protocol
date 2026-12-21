@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -99,8 +99,15 @@ namespace OmniSharp.Extensions.LanguageServer.Protocol.Shared
         {
             if (_methodNames.TryGetValue(type, out var method)) return method;
 
-            // Custom method
+            // Request parameter types carry their own method attribute. Prefer it over
+            // handler descriptors: a handler implementing several request interfaces can
+            // otherwise be associated with the wrong method for the same parameter type.
             var attribute = MethodAttribute.From(type);
+            if (attribute is not null && !typeof(IJsonRpcHandler).IsAssignableFrom(type))
+            {
+                _methodNames.TryAdd(type, attribute.Method);
+                return attribute.Method;
+            }
 
             var handler = KnownHandlers.SelectMany(z => z)
                                        .FirstOrDefault(z => z.InterfaceType == type || z.HandlerType == type || z.ParamsType == type);
